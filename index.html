@@ -1,0 +1,101 @@
+
+"""
+CyberTrace - Basic URL Safety Checker
+Checks URL format and common warning signs.
+This is not a live malware scanner.
+"""
+from urllib.parse import urlparse
+import ipaddress
+import re
+def normalize_url(url):
+    """Add HTTPS if the user does not enter a scheme."""
+    url = url.strip()
+    if not url:
+        return ""
+    if "://" not in url:
+        url = "https://" + url
+    return url
+def get_hostname(url):
+    """Return the hostname from a URL."""
+    parsed = urlparse(url)
+    return (parsed.hostname or "").lower()
+def is_valid_url(url):
+    """Check URL scheme and hostname."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    if not parsed.hostname:
+        return False
+    try:
+        parsed.port
+    except ValueError:
+        return False
+    return True
+def has_ip_address(hostname):
+    """Check whether hostname is an IP address."""
+    try:
+        ipaddress.ip_address(hostname)
+        return True
+    except ValueError:
+        return False
+def collect_warnings(url):
+    """Find simple URL warning signs."""
+    parsed = urlparse(url)
+    host = get_hostname(url)
+    warnings = []
+    if parsed.scheme != "https":
+        warnings.append("URL does not use HTTPS.")
+    if "@" in parsed.netloc:
+        warnings.append("URL contains an @ symbol.")
+    if has_ip_address(host):
+        warnings.append("URL uses an IP address.")
+    if "xn--" in host:
+        warnings.append("Domain contains encoded characters.")
+    if len(host) > 60:
+        warnings.append("Domain name is unusually long.")
+    if len(host.split(".")) > 4:
+        warnings.append("Domain has many subdomains.")
+    suspicious_words = (
+        "login", "verify", "secure", "account",
+        "update", "password", "bank", "confirm"
+    )
+    for word in suspicious_words:
+        if word in url.lower():
+            warnings.append("Contains suspicious keyword: " + word)
+            break
+    if re.search(r"\s", url):
+        warnings.append("URL contains whitespace.")
+    return warnings
+def display_result(url):
+    """Display the checking result."""
+    print("\n--- CyberTrace URL Checker ---")
+    print("URL:", url)
+    if not is_valid_url(url):
+        print("Result: Invalid URL format")
+        return
+    warnings = collect_warnings(url)
+    if warnings:
+        print("Result: Caution - review this URL")
+        for item in warnings:
+            print("-", item)
+    else:
+        print("Result: No basic warning signs found")
+    print("This is an educational URL check.")
+    print("It is not a live reputation scan.")
+def main():
+    """Start the URL checker."""
+    print("Welcome to CyberTrace")
+    print("Enter a website URL to check.")
+    print("Type 'exit' to close.")
+    while True:
+        user_input = input("\nEnter URL: ").strip()
+        if user_input.lower() == "exit":
+            print("Thank you for using CyberTrace!")
+            break
+        url = normalize_url(user_input)
+        if not url:
+            print("Please enter a URL.")
+            continue
+        display_result(url)
+if __name__ == "__main__":
+    main()
